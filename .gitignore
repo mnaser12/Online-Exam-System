@@ -1,0 +1,16 @@
+﻿# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

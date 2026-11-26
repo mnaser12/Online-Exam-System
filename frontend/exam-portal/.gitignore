@@ -1,0 +1,27 @@
+# Secrets and Environment Files
+.env
+*.env
+appsettings.Development.json
+appsettings.Production.json
+
+# .NET / C# Build Artifacts
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Frontend / Node Artifacts
+node_modules/
+dist/
+.angular/
+
+# System & IDE Files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
