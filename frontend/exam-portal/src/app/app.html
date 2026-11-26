@@ -1,0 +1,34 @@
+<header class="navbar">
+  <a class="brand" [routerLink]="auth.isLoggedIn() ? (auth.hasRole(['STUDENT']) ? '/student/dashboard' : '/manage/dashboard') : '/login'">
+    Galaxy<span>Exam</span> Portal
+  </a>
+  @if (auth.currentUser(); as user) {
+    <nav class="nav-links">
+      @if (user.role === 'STUDENT') {
+        <a routerLink="/student/dashboard" routerLinkActive="active">Dashboard</a>
+        <a routerLink="/student/courses" routerLinkActive="active">My Courses</a>
+        <a routerLink="/student/exams" routerLinkActive="active">Available Exams</a>
+        <a routerLink="/student/results" routerLinkActive="active">Results</a>
+      } @else {
+        <a routerLink="/manage/dashboard" routerLinkActive="active">Dashboard</a>
+        <a routerLink="/manage/questions" routerLinkActive="active">Question Bank</a>
+        <a routerLink="/manage/exams" routerLinkActive="active">Exam Management</a>
+        <a routerLink="/manage/reports" routerLinkActive="active">Results and Reports</a>
+        <a routerLink="/manage/users" routerLinkActive="active">Students and Users</a>
+      }
+    </nav>
+    <div class="user-pill">
+      <span>{{ user.fullName }}</span>
+      <span class="role-tag">{{ formatRole(user.role) }}</span>
+      <button class="btn btn-sm btn-outline" (click)="auth.logout()">Logout</button>
+    </div>
+  } @else {
+    <nav class="nav-links">
+      <a routerLink="/login" routerLinkActive="active">Login</a>
+      <a routerLink="/register" routerLinkActive="active">Student Registration</a>
+    </nav>
+  }
+</header>
+<main class="container">
+  <router-outlet />
+</main>
