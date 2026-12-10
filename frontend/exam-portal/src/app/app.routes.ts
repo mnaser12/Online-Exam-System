@@ -1,5 +1,6 @@
-import { Routes } from '@angular/router';
+﻿import { Routes } from '@angular/router';
 import { roleGuard } from './core/guards/role.guard';
+import { HomeComponent } from './features/public/home.component';
 import { LoginComponent } from './features/public/login.component';
 import { RegisterComponent } from './features/public/register.component';
 import { StudentDashboardComponent } from './features/student/student-dashboard.component';
@@ -14,7 +15,7 @@ import { ExamReportsComponent } from './features/management/exam-reports.compone
 import { UserManagementComponent } from './features/management/user-management.component';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  { path: '', component: HomeComponent },
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'student/dashboard', component: StudentDashboardComponent, canActivate: [roleGuard(['STUDENT'])] },
@@ -27,5 +28,5 @@ export const routes: Routes = [
   { path: 'manage/exams', component: ExamManagementComponent, canActivate: [roleGuard(['INSTRUCTOR', 'ADMIN'])] },
   { path: 'manage/reports', component: ExamReportsComponent, canActivate: [roleGuard(['INSTRUCTOR', 'ADMIN'])] },
   { path: 'manage/users', component: UserManagementComponent, canActivate: [roleGuard(['INSTRUCTOR', 'ADMIN'])] },
-  { path: '**', redirectTo: 'login' }
+  { path: '**', redirectTo: '' }
 ];

@@ -1,7 +1,7 @@
 ﻿import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ExamApiService } from '../../core/services/exam-api.service';
 
@@ -17,7 +17,7 @@ import { ExamApiService } from '../../core/services/exam-api.service';
         @if (error()) { <div class="alert alert-error">{{ error() }}</div> }
         @if (success()) {
           <div class="alert alert-success">
-            {{ success() }} <a routerLink="/login" style="font-weight:700;">Proceed to Login &rarr;</a>
+            {{ success() }} Redirecting to Login... <a routerLink="/login" style="font-weight:700;">Proceed now &rarr;</a>
           </div>
         }
         <form (ngSubmit)="onRegister()">
@@ -64,6 +64,7 @@ import { ExamApiService } from '../../core/services/exam-api.service';
 export class RegisterComponent implements OnInit {
   private auth = inject(AuthService);
   private api = inject(ExamApiService);
+  private router = inject(Router);
   fullName = '';
   email = '';
   studentNumber = '';
@@ -75,6 +76,10 @@ export class RegisterComponent implements OnInit {
   success = signal('');
 
   ngOnInit() {
+    if (this.auth.isLoggedIn()) {
+      this.router.navigate([this.auth.hasRole(['STUDENT']) ? '/student/dashboard' : '/manage/dashboard']);
+      return;
+    }
     this.api.getPublicCourses().subscribe({ next: (data) => this.courses.set(data), error: () => {} });
   }
 
@@ -87,13 +92,23 @@ export class RegisterComponent implements OnInit {
   onRegister() {
     this.error.set('');
     this.success.set('');
-    if (!this.fullName || !this.email || !this.studentNumber || this.password.length < 6) {
+    const trimmedName = this.fullName.trim();
+    const trimmedEmail = this.email.trim();
+    const trimmedStudentNum = this.studentNumber.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!trimmedName || !trimmedEmail || !trimmedStudentNum || this.password.length < 6) {
       this.error.set('Please complete all required fields (password must be at least 6 characters).');
       return;
     }
+    if (!emailRegex.test(trimmedEmail)) {
+      this.error.set('Please enter a valid email address.');
+      return;
+    }
+
     this.loading.set(true);
     this.auth.register({
-      fullName: this.fullName, email: this.email, studentNumber: this.studentNumber,
+      fullName: trimmedName, email: trimmedEmail, studentNumber: trimmedStudentNum,
       password: this.password, courseIds: this.selectedCourseIds
     }).subscribe({
       next: (res) => {
@@ -101,12 +116,13 @@ export class RegisterComponent implements OnInit {
         this.success.set(res.message);
         this.fullName = this.email = this.studentNumber = this.password = '';
         this.selectedCourseIds = [];
+        setTimeout(() => this.router.navigate(['/login']), 2000);
       },
       error: (err) => {
         this.loading.set(false);
-        const valErr = err.error?.errors ? Object.values(err.error.errors).flat().join(' ') : ''; this.error.set(err.error?.message || valErr || (err.status === 0 ? 'Backend API is not running on http://localhost:5135.' : 'HTTP ' + err.status + ' error.'));
+        const valErr = err.error?.errors ? Object.values(err.error.errors).flat().join(' ') : '';
+        this.error.set(err.error?.message || valErr || (err.status === 0 ? 'Backend API is not running on http://localhost:5135.' : 'HTTP ' + err.status + ' error.'));
       }
     });
   }
 }
-

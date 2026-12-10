@@ -74,18 +74,26 @@ public class ResultsController : ControllerBase
     private string Role => User.FindFirstValue(ClaimTypes.Role) ?? "";
     [HttpGet("student"), Authorize(Roles = "STUDENT")] public async Task<IActionResult> GetMyResults() => Ok(await _svc.GetStudentResultsAsync(Uid));
     [HttpGet("student/{attemptId:int}"), Authorize(Roles = "STUDENT")] public async Task<IActionResult> GetAttemptBreakdown(int attemptId) => Ok(await _svc.GetAttemptBreakdownAsync(attemptId, Uid));
+    [HttpGet("dashboard"), Authorize(Roles = "INSTRUCTOR,ADMIN")] public async Task<IActionResult> GetManagementDashboard() => Ok(await _svc.GetManagementDashboardAsync(Uid, Role));
+    [HttpGet("attempt/{attemptId:int}"), Authorize(Roles = "INSTRUCTOR,ADMIN")] public async Task<IActionResult> GetAttemptDetailsForManagement(int attemptId) => Ok(await _svc.GetAttemptDetailsForManagementAsync(attemptId, Uid, Role));
     [HttpGet("exam/{examId:int}"), Authorize(Roles = "INSTRUCTOR,ADMIN")] public async Task<IActionResult> GetExamReport(int examId) => Ok(await _svc.GetExamReportAsync(examId, Uid, Role));
     [HttpPatch("exam/{examId:int}/release"), Authorize(Roles = "INSTRUCTOR,ADMIN")] public async Task<IActionResult> ToggleResultRelease(int examId, [FromQuery] bool release) => Ok(await _svc.ToggleResultReleaseAsync(examId, Uid, Role, release));
 }
 
-[ApiController, Route("api/[controller]"), Authorize(Roles = "ADMIN")]
+[ApiController, Route("api/[controller]"), Authorize(Roles = "INSTRUCTOR,ADMIN")]
 public class AdminUsersController : ControllerBase
 {
     private readonly IUserManagementService _svc;
     public AdminUsersController(IUserManagementService svc) => _svc = svc;
-    [HttpGet] public async Task<IActionResult> SearchUsers([FromQuery] string? search, [FromQuery] string? role) => Ok(await _svc.SearchUsersAsync(search, role));
-    [HttpPost("enroll")] public async Task<IActionResult> EnrollStudent([FromQuery] int studentId, [FromQuery] int courseId) => Ok(await _svc.EnrollStudentAsync(studentId, courseId));
-    [HttpDelete("enroll")] public async Task<IActionResult> UnenrollStudent([FromQuery] int studentId, [FromQuery] int courseId) => Ok(await _svc.UnenrollStudentAsync(studentId, courseId));
+    private int Uid => int.Parse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier)!);
+    private string Role => User.FindFirstValue(System.Security.Claims.ClaimTypes.Role) ?? "";
+    [HttpGet] public async Task<IActionResult> SearchUsers([FromQuery] string? search, [FromQuery] string? role) => Ok(await _svc.SearchUsersAsync(search, Role == "INSTRUCTOR" ? "STUDENT" : role));
+    [HttpGet("{studentId:int}/history")] public async Task<IActionResult> GetStudentHistory(int studentId) => Ok(await _svc.GetStudentHistoryAsync(studentId, Uid, Role));
+    [HttpPost("enroll")] public async Task<IActionResult> EnrollStudent([FromQuery] int studentId, [FromQuery] int courseId) => Ok(await _svc.EnrollStudentAsync(studentId, courseId, Uid, Role));
+    [HttpDelete("enroll")] public async Task<IActionResult> UnenrollStudent([FromQuery] int studentId, [FromQuery] int courseId) => Ok(await _svc.UnenrollStudentAsync(studentId, courseId, Uid, Role));
     [HttpPatch("{userId:int}/status"), Authorize(Roles = "ADMIN")] public async Task<IActionResult> SetAccountStatus(int userId, [FromQuery] bool isActive) => Ok(await _svc.SetAccountStatusAsync(userId, isActive));
 }
+
+
+
 

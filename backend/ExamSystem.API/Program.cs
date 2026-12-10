@@ -1,5 +1,5 @@
+﻿using ExamSystem.Application;
 using ExamSystem.Application.Interfaces;
-using ExamSystem.Application.Services;
 using System.Text;
 using System.Threading.RateLimiting;
 using ExamSystem.API.Middleware;
@@ -9,9 +9,13 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddInfrastructureAndApplication(builder.Configuration);
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 
-var jwtKey = builder.Configuration["Jwt:Key"]!;
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.StartsWith("[SET_VIA_") || jwtKey.Length < 32)
+    throw new InvalidOperationException("Jwt:Key must be configured via User Secrets or environment variables (minimum 32 characters).");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -37,16 +41,26 @@ builder.Services.AddRateLimiter(options =>
             factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? new[] { "http://localhost:4200" };
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAngularClient", policy => { policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod(); });
+    options.AddPolicy("AllowAngularClient", policy => { policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod(); });
 });
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
-if (app.Environment.IsDevelopment()) app.MapOpenApi();
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    using (var scope = app.Services.CreateScope()) { scope.ServiceProvider.GetRequiredService<IDatabaseSeeder>().SeedDemoPasswords(); }
+}
+else
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 app.UseMiddleware<DomainExceptionMiddleware>();
 app.Use(async (context, next) =>
@@ -63,5 +77,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-DependencyInjection.SeedDemoPasswords(app.Services);
 app.Run();
+

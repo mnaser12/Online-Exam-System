@@ -1,4 +1,4 @@
-﻿import { Component, inject, signal } from '@angular/core';
+﻿import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -41,13 +41,19 @@ import { AuthService } from '../../core/services/auth.service';
     </div>
   `
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   email = '';
   password = '';
   loading = signal(false);
   error = signal('');
+
+  ngOnInit() {
+    if (this.auth.isLoggedIn()) {
+      this.router.navigate([this.auth.hasRole(['STUDENT']) ? '/student/dashboard' : '/manage/dashboard']);
+    }
+  }
 
   onSubmit() {
     this.error.set('');

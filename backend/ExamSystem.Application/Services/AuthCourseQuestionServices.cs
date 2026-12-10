@@ -56,14 +56,32 @@ public class CourseService : ICourseService
     public async Task<object> GetMyCoursesAsync(int userId, string role)
     {
         var all = await _repo.GetAllCoursesWithInstructorAsync();
-        List<Course> filtered = role == "STUDENT" ? all.Where(c => _repo.GetEnrolledCourseIdsAsync(userId).Result.Contains(c.CourseId)).ToList()
-            : (role == "INSTRUCTOR" ? all.Where(c => c.InstructorId == userId).ToList() : all);
+        List<Course> filtered;
+        if (role == "STUDENT")
+        {
+            var enrolledIds = await _repo.GetEnrolledCourseIdsAsync(userId);
+            filtered = all.Where(c => enrolledIds.Contains(c.CourseId)).ToList();
+        }
+        else if (role == "INSTRUCTOR")
+        {
+            filtered = all.Where(c => c.InstructorId == userId).ToList();
+        }
+        else
+        {
+            filtered = all;
+        }
+
         var exams = await _repo.GetExamsByCourseIdsAsync(filtered.Select(c => c.CourseId), excludeDrafts: role == "STUDENT");
         return filtered.Select(c => new
         {
             c.CourseId, c.CourseCode, c.CourseName, c.Description,
             InstructorName = c.Instructor != null ? c.Instructor.FullName : "TBA",
-            Exams = exams.Where(ex => ex.CourseId == c.CourseId).Select(ex => new { ex.ExamId, ex.Title, ex.DurationMinutes, ex.MaxMarks, ex.Status }).ToList()
+            InstructorEmail = c.Instructor?.Email,
+            Exams = exams.Where(ex => ex.CourseId == c.CourseId).Select(ex => new
+            {
+                ex.ExamId, ex.Title, ex.Instructions, ex.StartTime, ex.EndTime,
+                ex.DurationMinutes, ex.MaxMarks, ex.PassingMark, ex.Status
+            }).ToList()
         });
     }
 }
@@ -134,3 +152,5 @@ public class QuestionBankService : IQuestionBankService
         return (qType, dto.OptionA.Trim(), dto.OptionB.Trim(), dto.OptionC.Trim(), dto.OptionD.Trim(), correct, diff);
     }
 }
+
+
