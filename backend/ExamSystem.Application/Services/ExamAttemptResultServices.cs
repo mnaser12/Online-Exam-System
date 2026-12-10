@@ -26,17 +26,20 @@ public class ExamService : IExamService
 
             string availability;
             if (inProgress != null) availability = "IN_PROGRESS";
-            else if (e.Status == "CLOSED" || now > e.EndTime) availability = "CLOSED";
+            else if (completedCount >= e.MaxAttempts) availability = "COMPLETED";
+            else if (e.Status == "CLOSED" || now > e.EndTime) availability = completedCount > 0 ? "COMPLETED" : "MISSED";
             else if (now < e.StartTime) availability = "UPCOMING";
-            else if (attempts.Count >= e.MaxAttempts) availability = "COMPLETED";
             else availability = "AVAILABLE";
+
+            bool canStart = availability is "AVAILABLE" or "IN_PROGRESS";
 
             result.Add(new
             {
                 e.ExamId, e.CourseId, CourseCode = e.Course?.CourseCode, CourseName = e.Course?.CourseName,
                 e.Title, e.Instructions, e.StartTime, e.EndTime, e.DurationMinutes,
                 e.MaxMarks, e.PassingMark, e.MaxAttempts,
-                AttemptsUsed = completedCount, InProgressAttemptId = inProgress?.AttemptId, Availability = availability
+                AttemptsUsed = completedCount, InProgressAttemptId = inProgress?.AttemptId,
+                Availability = availability, ComputedStatus = availability, CanStart = canStart
             });
         }
         return result;
@@ -60,6 +63,8 @@ public class ExamService : IExamService
     {
         var exam = await _repo.GetExamWithQuestionsAsync(id) ?? throw new NotFoundException("Examination not found.");
         EnsureOwnership(exam, userId, role);
+        if (exam.Status != "DRAFT")
+            throw new ConflictException("Only examinations in DRAFT status can have their questions modified.");
         return new
         {
             exam.ExamId, exam.CourseId, CourseName = exam.Course?.CourseName,
@@ -96,6 +101,8 @@ public class ExamService : IExamService
         ValidateExam(dto);
         var exam = await _repo.GetExamByIdAsync(id) ?? throw new NotFoundException("Examination not found.");
         EnsureOwnership(exam, userId, role);
+        if (exam.Status != "DRAFT")
+            throw new ConflictException("Only examinations in DRAFT status can be modified.");
         exam.CourseId = dto.CourseId; exam.Title = dto.Title.Trim(); exam.Instructions = dto.Instructions?.Trim();
         exam.StartTime = dto.StartTime; exam.EndTime = dto.EndTime; exam.DurationMinutes = dto.DurationMinutes;
         exam.MaxMarks = dto.MaxMarks; exam.PassingMark = dto.PassingMark; exam.MaxAttempts = dto.MaxAttempts;
@@ -107,6 +114,8 @@ public class ExamService : IExamService
     {
         var exam = await _repo.GetExamWithQuestionsAsync(id) ?? throw new NotFoundException("Examination not found.");
         EnsureOwnership(exam, userId, role);
+        if (exam.Status != "DRAFT")
+            throw new ConflictException("Only examinations in DRAFT status can have their questions modified.");
         if (dto.Questions.Any(q => q.Marks <= 0)) throw new DomainValidationException("Every assigned question must have marks greater than 0.");
 
         var qIds = dto.Questions.Select(q => q.QuestionId).Distinct().ToList();
@@ -129,6 +138,8 @@ public class ExamService : IExamService
     {
         var exam = await _repo.GetExamWithQuestionsAsync(id) ?? throw new NotFoundException("Examination not found.");
         EnsureOwnership(exam, userId, role);
+        if (exam.Status != "DRAFT")
+            throw new ConflictException("Only examinations in DRAFT status can have their questions modified.");
         var norm = status.Trim().ToUpperInvariant();
         if (norm != "DRAFT" && norm != "PUBLISHED" && norm != "CLOSED") throw new DomainValidationException("Status must be DRAFT, PUBLISHED, or CLOSED.");
         if (norm == "PUBLISHED" && exam.ExamQuestions.Count == 0) throw new DomainValidationException("Assign at least one question before publishing this examination.");
@@ -145,6 +156,9 @@ public class ExamService : IExamService
 
     private static void ValidateExam(CreateUpdateExamDto dto)
     {
+        if (string.IsNullOrWhiteSpace(dto.Title)) throw new DomainValidationException("Examination title is required.");
+        if (dto.DurationMinutes <= 0) throw new DomainValidationException("Duration must be greater than 0 minutes.");
+        if (dto.MaxAttempts <= 0) throw new DomainValidationException("Permitted attempts must be at least 1.");
         if (dto.EndTime <= dto.StartTime) throw new DomainValidationException("End time must be after start time.");
         if (dto.PassingMark.HasValue && (dto.PassingMark.Value < 0 || dto.PassingMark.Value > dto.MaxMarks))
             throw new DomainValidationException("Passing mark must be between 0 and MaxMarks.");
@@ -168,7 +182,7 @@ public class AttemptService : IAttemptService
         var attempt = await _repo.GetAttemptFullDetailsAsync(sp.OutputId!.Value) ?? throw new NotFoundException("Attempt record not found.");
         var expiresAt = attempt.StartedAt.AddMinutes(exam.DurationMinutes);
         if (exam.EndTime < expiresAt) expiresAt = exam.EndTime;
-        var saved = attempt.StudentAnswers.ToDictionary(sa => sa.QuestionId, sa => sa.SelectedOption);
+        var saved = attempt.StudentAnswers.ToDictionary(sa => sa.ExamQuestionId, sa => sa.SelectedOption);
 
         return new
         {
@@ -179,7 +193,7 @@ public class AttemptService : IAttemptService
             {
                 eq.QuestionId, eq.QuestionOrder, eq.Marks, eq.Question!.QuestionText, eq.Question.QuestionType,
                 eq.Question.OptionA, eq.Question.OptionB, eq.Question.OptionC, eq.Question.OptionD,
-                SelectedOption = saved.TryGetValue(eq.QuestionId, out var opt) ? opt : null
+                SelectedOption = saved.TryGetValue(eq.ExamQuestionId, out var opt) ? opt : null
             })
         };
     }
@@ -212,7 +226,10 @@ public class AttemptService : IAttemptService
         return new
         {
             message = subType == "AUTO" ? "Time expired. Your examination was automatically submitted." : "Your examination has been submitted successfully.",
-            graded.AttemptId, graded.SubmittedAt, graded.Status, ResultsReleased = graded.Exam!.ResultsReleased == 1,
+            graded.AttemptId, graded.AttemptNumber, ExamTitle = graded.Exam!.Title,
+            CourseCode = graded.Exam.Course?.CourseCode, CourseName = graded.Exam.Course?.CourseName,
+            graded.SubmittedAt, graded.Status, SubmissionType = graded.SubmissionType ?? subType,
+            ResultsReleased = graded.Exam.ResultsReleased == 1,
             ObtainedMarks = graded.Exam.ResultsReleased == 1 ? graded.ObtainedMarks : null, MaxMarks = graded.Exam.MaxMarks,
             Percentage = graded.Exam.ResultsReleased == 1 ? graded.Percentage : null,
             IsPassed = graded.Exam.ResultsReleased == 1 ? graded.IsPassed : null
@@ -243,13 +260,13 @@ public class ResultService : IResultService
         if (attempt == null || attempt.StudentId != studentId) throw new NotFoundException("Attempt not found.");
         if (attempt.Exam!.ResultsReleased == 0) throw new DomainValidationException("Results have not been released by the instructor yet.");
 
-        var ansMap = attempt.StudentAnswers.ToDictionary(sa => sa.QuestionId);
+        var ansMap = attempt.StudentAnswers.ToDictionary(sa => sa.ExamQuestionId);
         return new
         {
             attempt.AttemptId, ExamTitle = attempt.Exam.Title, attempt.ObtainedMarks, attempt.Exam.MaxMarks, attempt.Percentage, attempt.IsPassed,
             Questions = attempt.Exam.ExamQuestions.OrderBy(eq => eq.QuestionOrder).Select(eq =>
             {
-                ansMap.TryGetValue(eq.QuestionId, out var ans);
+                ansMap.TryGetValue(eq.ExamQuestionId, out var ans);
                 return new
                 {
                     eq.QuestionOrder, eq.Question!.QuestionText, eq.Question.OptionA, eq.Question.OptionB, eq.Question.OptionC, eq.Question.OptionD,
@@ -289,6 +306,90 @@ public class ResultService : IResultService
         };
     }
 
+    public async Task<object> GetManagementDashboardAsync(int userId, string role)
+    {
+        var allCourses = await _repo.GetAllCoursesWithInstructorAsync();
+        var courses = role == "INSTRUCTOR"
+            ? allCourses.Where(c => c.InstructorId == userId).ToList()
+            : allCourses;
+
+        var exams = await _repo.GetManagedExamsAsync(role == "INSTRUCTOR" ? userId : null);
+        var courseIds = courses.Select(c => c.CourseId).Union(exams.Select(e => e.CourseId)).Distinct().ToList();
+        var enrolledStudents = await _repo.GetActiveEnrollmentCountByCourseIdsAsync(courseIds);
+
+        var examIds = exams.Select(e => e.ExamId).ToList();
+        var attempts = await _repo.GetCompletedAttemptsByExamIdsAsync(examIds);
+
+        var totalAttempts = attempts.Count;
+        var passedCount = attempts.Count(a => a.IsPassed == 1);
+        var avgMarks = totalAttempts > 0 ? Math.Round(attempts.Average(a => a.ObtainedMarks ?? 0m), 2) : 0m;
+        var avgPercentage = totalAttempts > 0 ? Math.Round(attempts.Average(a => a.Percentage ?? 0m), 2) : 0m;
+        var passRate = totalAttempts > 0 ? Math.Round((decimal)passedCount / totalAttempts * 100m, 2) : 0m;
+
+        var now = DateTime.UtcNow;
+        var upcomingExams = exams
+            .Where(e => e.StartTime > now)
+            .OrderBy(e => e.StartTime)
+            .Take(5)
+            .Select(e => new
+            {
+                e.ExamId, e.Title, CourseCode = e.Course?.CourseCode, CourseName = e.Course?.CourseName,
+                e.StartTime, e.EndTime, e.DurationMinutes, e.MaxMarks, e.Status
+            });
+
+        var recentSubmissions = attempts
+            .Take(6)
+            .Select(a => new
+            {
+                a.AttemptId, a.ExamId, ExamTitle = a.Exam?.Title, CourseCode = a.Exam?.Course?.CourseCode,
+                StudentName = a.Student?.FullName, StudentNumber = a.Student?.StudentNumber,
+                a.AttemptNumber, a.SubmittedAt, a.ObtainedMarks, MaxMarks = a.Exam?.MaxMarks,
+                a.Percentage, a.IsPassed
+            });
+
+        return new
+        {
+            AssignedCoursesCount = courses.Count,
+            TotalExamsCount = exams.Count,
+            PublishedExamsCount = exams.Count(e => e.Status == "PUBLISHED"),
+            EnrolledStudentsCount = enrolledStudents,
+            SubmittedAttemptsCount = totalAttempts,
+            AverageMarks = avgMarks,
+            AveragePercentage = avgPercentage,
+            PassRate = passRate,
+            UpcomingExams = upcomingExams,
+            RecentSubmissions = recentSubmissions
+        };
+    }
+
+    public async Task<object> GetAttemptDetailsForManagementAsync(int attemptId, int userId, string role)
+    {
+        var attempt = await _repo.GetAttemptFullDetailsAsync(attemptId) ?? throw new NotFoundException("Attempt not found.");
+        if (role == "INSTRUCTOR" && attempt.Exam!.CreatedBy != userId && attempt.Exam.Course?.InstructorId != userId)
+            throw new ForbiddenAccessException("Instructors can only review attempts for their own examinations.");
+
+        var student = await _repo.GetUserByIdAsync(attempt.StudentId);
+        var ansMap = attempt.StudentAnswers.ToDictionary(sa => sa.ExamQuestionId);
+        return new
+        {
+            attempt.AttemptId, attempt.AttemptNumber,
+            StudentName = student?.FullName, StudentNumber = student?.StudentNumber,
+            ExamTitle = attempt.Exam!.Title, CourseCode = attempt.Exam.Course?.CourseCode,
+            attempt.SubmittedAt, attempt.SubmissionType, attempt.ObtainedMarks, attempt.Exam.MaxMarks, attempt.Percentage, attempt.IsPassed,
+            Questions = attempt.Exam.ExamQuestions.OrderBy(eq => eq.QuestionOrder).Select(eq =>
+            {
+                ansMap.TryGetValue(eq.ExamQuestionId, out var ans);
+                return new
+                {
+                    eq.QuestionOrder, eq.Question!.QuestionText, eq.Question.QuestionType,
+                    eq.Question.OptionA, eq.Question.OptionB, eq.Question.OptionC, eq.Question.OptionD,
+                    SelectedOption = ans?.SelectedOption, CorrectOption = eq.Question.CorrectOption,
+                    IsCorrect = ans?.IsCorrect == 1, MarksAwarded = ans?.MarksAwarded ?? 0m, MaxMarks = eq.Marks
+                };
+            })
+        };
+    }
+
     public async Task<object> ToggleResultReleaseAsync(int examId, int userId, string role, bool release)
     {
         StoredProcResult sp = null!;
@@ -315,8 +416,14 @@ public class UserManagementService : IUserManagementService
         });
     }
 
-    public async Task<object> EnrollStudentAsync(int studentId, int courseId)
+    public async Task<object> EnrollStudentAsync(int studentId, int courseId, int callerUserId = 0, string callerRole = "ADMIN")
     {
+        if (string.Equals(callerRole, "INSTRUCTOR", StringComparison.OrdinalIgnoreCase))
+        {
+            var ownedCourse = await _repo.GetCourseByIdAsync(courseId) ?? throw new NotFoundException("Course not found.");
+            if (callerUserId <= 0 || ownedCourse.InstructorId != callerUserId)
+                throw new ForbiddenAccessException("Instructors can only enroll students into their own assigned courses.");
+        }
         var s = await _repo.GetUserByIdAsync(studentId);
         if (s == null || s.Role != "STUDENT") throw new NotFoundException("Student not found.");
         if (await _repo.GetCourseByIdAsync(courseId) == null) throw new NotFoundException("Course not found.");
@@ -326,12 +433,43 @@ public class UserManagementService : IUserManagementService
         return new { message = "Student enrolled in course successfully." };
     }
 
-    public async Task<object> UnenrollStudentAsync(int studentId, int courseId)
+    public async Task<object> UnenrollStudentAsync(int studentId, int courseId, int callerUserId = 0, string callerRole = "ADMIN")
     {
+        if (string.Equals(callerRole, "INSTRUCTOR", StringComparison.OrdinalIgnoreCase))
+        {
+            var ownedCourse = await _repo.GetCourseByIdAsync(courseId) ?? throw new NotFoundException("Course not found.");
+            if (callerUserId <= 0 || ownedCourse.InstructorId != callerUserId)
+                throw new ForbiddenAccessException("Instructors can only unenroll students from their own assigned courses.");
+        }
         var e = await _repo.GetEnrollmentAsync(studentId, courseId) ?? throw new NotFoundException("Enrollment record not found.");
         _repo.RemoveEnrollment(e);
         await _repo.SaveChangesAsync();
         return new { message = "Student removed from course." };
+    }
+
+    public async Task<object> GetStudentHistoryAsync(int studentId, int callerId, string role)
+    {
+        var s = await _repo.GetUserByIdAsync(studentId);
+        if (s == null || s.Role != "STUDENT") throw new NotFoundException("Student not found.");
+        var enrollMap = await _repo.GetEnrollmentsForUsersAsync(new[] { studentId });
+        var enrollments = enrollMap.TryGetValue(studentId, out var eList) ? eList : new List<Enrollment>();
+        var attempts = await _repo.GetCompletedAttemptsByStudentAsync(studentId);
+        if (role == "INSTRUCTOR")
+        {
+            enrollments = enrollments.Where(e => e.Course?.InstructorId == callerId).ToList();
+            attempts = attempts.Where(a => a.Exam?.CreatedBy == callerId || a.Exam?.Course?.InstructorId == callerId).ToList();
+        }
+        return new
+        {
+            s.UserId, s.FullName, s.Email, s.StudentNumber, IsActive = s.IsActive == 1,
+            Enrollments = enrollments.Select(e => new { e.CourseId, e.Course?.CourseCode, e.Course?.CourseName, e.Status, e.EnrolledAt }),
+            ExamHistory = attempts.Select(a => new
+            {
+                a.AttemptId, a.ExamId, ExamTitle = a.Exam?.Title, CourseCode = a.Exam?.Course?.CourseCode,
+                a.AttemptNumber, a.SubmittedAt, a.SubmissionType, a.ObtainedMarks, MaxMarks = a.Exam?.MaxMarks,
+                a.Percentage, a.IsPassed, ResultsReleased = a.Exam?.ResultsReleased == 1
+            })
+        };
     }
 
     public async Task<object> SetAccountStatusAsync(int userId, bool isActive)
@@ -342,3 +480,10 @@ public class UserManagementService : IUserManagementService
         return new { message = isActive ? "Account activated." : "Account deactivated.", isActive };
     }
 }
+
+
+
+
+
+
+

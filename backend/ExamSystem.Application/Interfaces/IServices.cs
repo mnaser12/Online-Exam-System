@@ -36,11 +36,17 @@ public interface IResultService
     Task<object> GetAttemptBreakdownAsync(int attemptId, int studentId);
     Task<object> GetExamReportAsync(int examId, int userId, string role);
     Task<object> ToggleResultReleaseAsync(int examId, int userId, string role, bool release);
+    Task<object> GetManagementDashboardAsync(int userId, string role);
+    Task<object> GetAttemptDetailsForManagementAsync(int attemptId, int userId, string role);
 }
 public interface IUserManagementService
 {
     Task<object> SearchUsersAsync(string? search, string? role);
-    Task<object> EnrollStudentAsync(int studentId, int courseId);
-    Task<object> UnenrollStudentAsync(int studentId, int courseId);
+    Task<object> EnrollStudentAsync(int studentId, int courseId, int callerUserId = 0, string callerRole = "ADMIN");
+    Task<object> UnenrollStudentAsync(int studentId, int courseId, int callerUserId = 0, string callerRole = "ADMIN");
     Task<object> SetAccountStatusAsync(int userId, bool isActive);
+    Task<object> GetStudentHistoryAsync(int studentId, int callerId, string role);
 }
+
+
+

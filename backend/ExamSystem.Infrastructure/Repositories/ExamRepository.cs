@@ -1,11 +1,12 @@
 ﻿using ExamSystem.Domain.Entities;
+using ExamSystem.Application.Interfaces;
 using ExamSystem.Domain.Interfaces;
 using ExamSystem.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace ExamSystem.Infrastructure.Repositories;
 
-public class ExamRepository : IExamRepository
+public class ExamRepository : IExamRepository, IUserRepository, ICourseRepository, IQuestionRepository, IExamManagementRepository, IAttemptRepository, IUnitOfWork
 {
     private readonly AppDbContext _context;
     public ExamRepository(AppDbContext context) => _context = context;
@@ -87,17 +88,40 @@ public class ExamRepository : IExamRepository
     public Task<List<ExamAttempt>> GetStudentAttemptsForExamAsync(int examId, int studentId) =>
         _context.ExamAttempts.Include(a => a.StudentAnswers).Where(a => a.ExamId == examId && a.StudentId == studentId).OrderByDescending(a => a.AttemptNumber).ToListAsync();
     public Task<List<ExamAttempt>> GetCompletedAttemptsByStudentAsync(int studentId) =>
-        _context.ExamAttempts.Include(a => a.Exam!).ThenInclude(e => e.Course).Where(a => a.StudentId == studentId && a.Status != "IN_PROGRESS").OrderByDescending(a => a.SubmittedAt).ToListAsync();
+        _context.ExamAttempts.AsNoTracking().Include(a => a.Exam!).ThenInclude(e => e.Course).Where(a => a.StudentId == studentId && a.Status != "IN_PROGRESS").OrderByDescending(a => a.SubmittedAt).ToListAsync();
     public Task<List<ExamAttempt>> GetCompletedAttemptsByExamAsync(int examId) =>
         _context.ExamAttempts.Include(a => a.Student).Where(a => a.ExamId == examId && a.Status != "IN_PROGRESS").OrderByDescending(a => a.ObtainedMarks).ToListAsync();
     public Task<ExamAttempt?> GetAttemptFullDetailsAsync(int attemptId) =>
-        _context.ExamAttempts.Include(a => a.Exam!).ThenInclude(e => e.Course).Include(a => a.Exam!).ThenInclude(e => e.ExamQuestions).ThenInclude(eq => eq.Question).Include(a => a.StudentAnswers).FirstOrDefaultAsync(a => a.AttemptId == attemptId);
+        _context.ExamAttempts.AsNoTracking().Include(a => a.Exam!).ThenInclude(e => e.Course).Include(a => a.Exam!).ThenInclude(e => e.ExamQuestions).ThenInclude(eq => eq.Question).Include(a => a.StudentAnswers).FirstOrDefaultAsync(a => a.AttemptId == attemptId);
 
     public async Task<Dictionary<int, int>> GetCompletedSubmissionCountsByExamIdsAsync(IEnumerable<int> examIds)
     {
         var ids = examIds.ToList();
         return await _context.ExamAttempts.Where(a => ids.Contains(a.ExamId) && a.Status != "IN_PROGRESS")
             .GroupBy(a => a.ExamId).Select(g => new { ExamId = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.ExamId, x => x.Count);
+    }
+
+    public async Task<int> GetActiveEnrollmentCountByCourseIdsAsync(IEnumerable<int> courseIds)
+    {
+        var ids = courseIds.Distinct().ToList();
+        if (ids.Count == 0) return 0;
+        return await _context.Enrollments
+            .Where(e => ids.Contains(e.CourseId) && e.Status == "ACTIVE")
+            .Select(e => e.StudentId)
+            .Distinct()
+            .CountAsync();
+    }
+
+    public async Task<List<ExamAttempt>> GetCompletedAttemptsByExamIdsAsync(IEnumerable<int> examIds)
+    {
+        var ids = examIds.Distinct().ToList();
+        if (ids.Count == 0) return new List<ExamAttempt>();
+        return await _context.ExamAttempts
+            .Include(a => a.Student)
+            .Include(a => a.Exam!).ThenInclude(e => e.Course)
+            .Where(a => ids.Contains(a.ExamId) && a.Status != "IN_PROGRESS")
+            .OrderByDescending(a => a.SubmittedAt)
+            .ToListAsync();
     }
 
     public async Task ExecuteInTransactionAsync(Func<Task> action)
@@ -110,4 +134,7 @@ public class ExamRepository : IExamRepository
 
     public Task SaveChangesAsync() => _context.SaveChangesAsync();
 }
+
+
+
 

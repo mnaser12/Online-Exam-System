@@ -50,7 +50,10 @@ public interface IExamRepository
     Task<List<ExamAttempt>> GetCompletedAttemptsByExamAsync(int examId);
     Task<ExamAttempt?> GetAttemptFullDetailsAsync(int attemptId);
     Task<Dictionary<int, int>> GetCompletedSubmissionCountsByExamIdsAsync(IEnumerable<int> examIds);
+    Task<int> GetActiveEnrollmentCountByCourseIdsAsync(IEnumerable<int> courseIds);
+    Task<List<ExamAttempt>> GetCompletedAttemptsByExamIdsAsync(IEnumerable<int> examIds);
 
     Task ExecuteInTransactionAsync(Func<Task> action);
     Task SaveChangesAsync();
 }
+

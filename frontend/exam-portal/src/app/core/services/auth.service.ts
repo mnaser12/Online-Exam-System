@@ -1,4 +1,5 @@
-﻿import { Injectable, inject, signal } from '@angular/core';
+﻿import { environment } from '../../../environments/environment';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs/operators';
@@ -16,7 +17,7 @@ export interface AuthUser {
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
-  private readonly apiUrl = 'http://localhost:5135/api/auth';
+  private readonly apiUrl = `${environment.apiBaseUrl}/auth`;
 
   currentUser = signal<AuthUser | null>(this.loadStoredUser());
 
@@ -61,3 +62,5 @@ export class AuthService {
     return !!user && roles.includes(user.role);
   }
 }
+
+
