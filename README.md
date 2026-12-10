@@ -1,6 +1,6 @@
 # GalaxyExam Online Examination System
 
-[![GalaxyExam CI Build](https://github.com/nasermohammad-beep/Online-Exam-System/actions/workflows/build.yml/badge.svg)](https://github.com/nasermohammad-beep/Online-Exam-System/actions/workflows/build.yml)
+[![GalaxyExam CI Build](https://github.com/nasermohammad-beep/Online-Exam-System/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/nasermohammad-beep/Online-Exam-System/actions/workflows/build.yml)
 
 Enterprise academic assessment platform built with **Angular**, **ASP.NET Core Web API** (Clean Architecture), and **Oracle Database** (`EXAM_ADMIN` schema). Connects academic administrators, instructors, and learners from exam preparation through automated scoring and controlled result publication.
 
