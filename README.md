@@ -1,21 +1,31 @@
 # GalaxyExam Online Examination System
 
-Enterprise academic assessment platform built with **Angular**, **ASP.NET Core Web API** (Clean Architecture), and **Oracle Database** (`EXAM_ADMIN` schema). Designed to streamline university exam administration, enforce assessment integrity, and minimize manual grading delays.
+Enterprise academic assessment platform built with **Angular**, **ASP.NET Core Web API** (Clean Architecture), and **Oracle Database** (`EXAM_ADMIN` schema). Connects academic administrators, instructors, and learners from exam preparation through automated scoring and controlled result publication.
 
 ## Executive Summary and Business Value
 
-Traditional paper based and fragmented digital assessments create high administrative overhead, delayed grading cycles, and inconsistent access control. **GalaxyExam** unifies course delivery, question authoring, timed exam execution, and automated result publication into a single auditable system:
+Traditional paper based and fragmented digital assessments create heavy administrative workload, scattered student records, and slow manual grading cycles. **GalaxyExam** unifies course delivery, question authoring, timed exam execution, and grade release into a single auditable system:
 
-* **Operational Efficiency:** Automates objective question scoring (`MCQ` and `TRUE_FALSE`), pass or fail classification, and grade aggregation, reducing post exam turnaround time from days to seconds.
-* **Governance and Role Segregation:** Enforces strict separation of duties across **Admin**, **Instructor**, and **Student** roles via stateless JWT authentication and route guards.
-* **Assessment Integrity and Auditability:** Enforces exam availability windows, duration limits, attempt caps, and server side score validation while preserving full attempt and answer audit trails in Oracle.
-* **Maintainable Enterprise Architecture:** Decouples business rules from database and UI layers using Clean Architecture so institutions can extend grading policies or swap infrastructure with minimal regression risk.
+* **Operational Efficiency:** Replaces repetitive manual setup and grading with centralized question banks and instant automated scoring for objective questions (`MCQ` and `TRUE_FALSE`).
+* **Governance and Role Segregation:** Enforces strict separation of duties across **Admin**, **Instructor**, and **Student** workspaces via stateless JWT authentication and route guards.
+* **Assessment Integrity and Auditability:** Enforces exam availability windows, duration limits, auto saved student sessions, attempt caps, and server side score validation backed by Oracle audit trails.
+* **Maintainable Enterprise Architecture:** Decouples business rules from database and UI layers using Clean Architecture so institutions can extend evaluation rules with minimal regression risk.
+
+## Five Stage Assessment Workflow
+
+| Stage | Operational Owner | Platform Capability |
+| :--- | :--- | :--- |
+| **1. Prepare** | Instructor | Author reusable course question banks (`MCQ` and `TRUE_FALSE`) with difficulty tiers and weighted marks. |
+| **2. Schedule** | Instructor | Configure exam windows, duration limits, passing thresholds, and maximum allowed attempts. |
+| **3. Deliver** | Student | Execute timed assessments in a distraction free runner with continuous response auto save. |
+| **4. Evaluate** | System Engine | Automatically grade submitted objective responses, calculate totals, and classify pass or fail status. |
+| **5. Publish** | Instructor and Admin | Audit cohort attempts and release verified scorecards to students on demand. |
 
 ## Architecture and Tech Stack
 
 | Layer | Technology | Engineering Role |
 | :--- | :--- | :--- |
-| **Frontend** | Angular, TypeScript, HTML, CSS | Role specific portals, countdown exam runner, results dashboard, and instructor management suite (`frontend/exam-portal`). |
+| **Frontend** | Angular, TypeScript, HTML, CSS | Role specific workspaces, countdown exam runner, results dashboard, and management portal (`frontend/exam-portal`). |
 | **Backend API** | C#, ASP.NET Core Web API | Clean Architecture (`Domain`, `Application`, `Infrastructure`, `API`), JWT authorization, domain exception middleware, and REST APIs (`backend/`). |
 | **Database** | Oracle Database (`XEPDB1`), PL/SQL | Normalized 8 table schema (`USERS`, `COURSES`, `ENROLLMENTS`, `QUESTIONS`, `EXAMS`, `EXAM_QUESTIONS`, `EXAM_ATTEMPTS`, `STUDENT_ANSWERS`), stored procedures, and transactional seed scripts (`database/`). |
 
@@ -26,19 +36,10 @@ Traditional paper based and fragmented digital assessments create high administr
 3. **Verify API Endpoint:** Confirm `frontend/exam-portal/src/environments/environment.ts` points `apiBaseUrl` to `http://127.0.0.1:5135/api`.
 4. **Launch Application:** On Windows, run `.\START_PROJECT.bat` from the repository root. On macOS or Linux, start the API with `dotnet run --project backend/ExamSystem.API` and the Angular app with `npm start` inside `frontend/exam-portal`, then open `http://localhost:4200`.
 
-## Interface Preview
-
-Add screenshots to `docs/screenshots/` using the filenames below to display live UI previews here:
-
-* `docs/screenshots/login.png` for the role based login portal
-* `docs/screenshots/instructor_dashboard.png` for course, question bank, and exam management
-* `docs/screenshots/exam_runner.png` for the timed student exam interface
-* `docs/screenshots/student_results.png` for automated grading and released scorecards
-
 ## Demo Accounts (Password: `Password123!`)
 
-| Role | Email | Access Scope |
+| Role | Email | Workspace Scope |
 | :--- | :--- | :--- |
-| **Admin** | `admin@galaxyexam.edu` | System governance, user provisioning, and platform oversight |
-| **Instructor** | `tariq.mansoor@galaxyexam.edu` | Course management, question bank authoring, exam scheduling, and reports |
-| **Student** | `sara.haddad@student.edu` | Course enrollment view, timed exam execution, and released grades |
+| **Admin** | `admin@galaxyexam.edu` | Central user provisioning, course catalog assignments, enrollment oversight, and institutional monitoring |
+| **Instructor** | `tariq.mansoor@galaxyexam.edu` | Reusable question banks, exam scheduling and rules, attempt audits, and controlled grade release |
+| **Student** | `sara.haddad@student.edu` | Course and schedule visibility, timed auto saved exam execution, and released grade transparency |
