@@ -1,4 +1,4 @@
-name: GalaxyExam CI Build
+﻿name: GalaxyExam CI Build
 
 on:
   push:
@@ -17,11 +17,13 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - name: Restore dependencies
-        run: dotnet restore backend/ExamSystem.API/ExamSystem.API.csproj
+        run: |
+          dotnet restore backend/ExamSystem.API/ExamSystem.API.csproj
+          dotnet restore backend/ExamSystem.Tests/ExamSystem.Tests.csproj
       - name: Build API
         run: dotnet build backend/ExamSystem.API/ExamSystem.API.csproj --configuration Release --no-restore
       - name: Run xUnit Tests
-        run: dotnet test backend/ExamSystem.Tests/ExamSystem.Tests.csproj --configuration Release
+        run: dotnet test backend/ExamSystem.Tests/ExamSystem.Tests.csproj --configuration Release --no-restore
 
   frontend-build:
     name: Angular Frontend Build
@@ -34,7 +36,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         working-directory: frontend/exam-portal
-        run: npm install
+        run: npm ci
       - name: Build Angular App
         working-directory: frontend/exam-portal
         run: npm run build
