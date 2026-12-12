@@ -89,7 +89,7 @@ public class ExamService : IExamService
             CourseId = dto.CourseId, CreatedBy = userId, Title = dto.Title.Trim(), Instructions = dto.Instructions?.Trim(),
             StartTime = dto.StartTime, EndTime = dto.EndTime, DurationMinutes = dto.DurationMinutes,
             MaxMarks = dto.MaxMarks, PassingMark = dto.PassingMark, MaxAttempts = dto.MaxAttempts,
-            Status = "DRAFT", ResultsReleased = 0, CreatedAt = DateTime.UtcNow
+            CreatorRole = role.Trim().ToUpperInvariant(), Status = "DRAFT", ResultsReleased = 0, CreatedAt = DateTime.UtcNow
         };
         await _repo.AddExamAsync(exam);
         await _repo.SaveChangesAsync();
@@ -480,6 +480,8 @@ public class UserManagementService : IUserManagementService
         return new { message = isActive ? "Account activated." : "Account deactivated.", isActive };
     }
 }
+
+
 
 
 
