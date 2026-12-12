@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using ExamSystem.Application.Interfaces;
@@ -21,7 +21,7 @@ public static class DependencyInjection
         var connStr = configuration.GetConnectionString("OracleConnection")
             ?? throw new InvalidOperationException("OracleConnection string is not configured.");
 
-        services.AddDbContext<AppDbContext>(options => options.UseOracle(connStr));
+        services.AddDbContext<AppDbContext>(options => options.UseOracle(connStr, o => o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)));
 
         services.AddScoped<ExamRepository>();
         services.AddScoped<IExamRepository>(sp => sp.GetRequiredService<ExamRepository>());
@@ -93,3 +93,5 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
 }
+
+

@@ -13,8 +13,8 @@ public class ExamRepository : IExamRepository, IUserRepository, ICourseRepositor
 
     public Task<User?> GetUserByIdAsync(int userId) => _context.Users.FindAsync(userId).AsTask();
     public Task<User?> GetUserByEmailAsync(string normalizedEmail) => _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
-    public Task<bool> EmailExistsAsync(string normalizedEmail) => _context.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail);
-    public Task<bool> StudentNumberExistsAsync(string normalizedStudentNumber) => _context.Users.AnyAsync(u => u.StudentNumber != null && u.StudentNumber.ToUpper() == normalizedStudentNumber);
+    public async Task<bool> EmailExistsAsync(string normalizedEmail) => await _context.Users.CountAsync(u => u.Email.ToLower() == normalizedEmail) > 0;
+    public async Task<bool> StudentNumberExistsAsync(string normalizedStudentNumber) => await _context.Users.CountAsync(u => u.StudentNumber != null && u.StudentNumber.ToUpper() == normalizedStudentNumber) > 0;
     public async Task AddUserAsync(User user) => await _context.Users.AddAsync(user);
 
     public async Task<List<User>> SearchUsersAsync(string? search, string? role)
@@ -40,7 +40,7 @@ public class ExamRepository : IExamRepository, IUserRepository, ICourseRepositor
     public Task<Course?> GetCourseByIdAsync(int courseId) => _context.Courses.FindAsync(courseId).AsTask();
     public Task<List<int>> GetValidCourseIdsAsync(IEnumerable<int> courseIds) => _context.Courses.Where(c => courseIds.Contains(c.CourseId)).Select(c => c.CourseId).ToListAsync();
     public Task<List<int>> GetEnrolledCourseIdsAsync(int studentId) => _context.Enrollments.Where(e => e.StudentId == studentId && e.Status == "ACTIVE").Select(e => e.CourseId).Distinct().ToListAsync();
-    public Task<bool> IsStudentEnrolledAsync(int studentId, int courseId) => _context.Enrollments.AnyAsync(e => e.StudentId == studentId && e.CourseId == courseId && e.Status == "ACTIVE");
+    public async Task<bool> IsStudentEnrolledAsync(int studentId, int courseId) => await _context.Enrollments.CountAsync(e => e.StudentId == studentId && e.CourseId == courseId && e.Status == "ACTIVE") > 0;
     public Task<Enrollment?> GetEnrollmentAsync(int studentId, int courseId) => _context.Enrollments.FirstOrDefaultAsync(e => e.StudentId == studentId && e.CourseId == courseId && e.Status == "ACTIVE");
     public async Task AddEnrollmentAsync(Enrollment enrollment) => await _context.Enrollments.AddAsync(enrollment);
     public void RemoveEnrollment(Enrollment enrollment) => _context.Enrollments.Remove(enrollment);
@@ -55,7 +55,7 @@ public class ExamRepository : IExamRepository, IUserRepository, ICourseRepositor
 
     public Task<Question?> GetQuestionByIdAsync(int questionId) => _context.Questions.Include(q => q.Course).FirstOrDefaultAsync(q => q.QuestionId == questionId);
     public Task<List<Question>> GetQuestionsByIdsAsync(IEnumerable<int> questionIds) => _context.Questions.Where(q => questionIds.Contains(q.QuestionId)).ToListAsync();
-    public Task<bool> IsQuestionAssignedToAnyExamAsync(int questionId) => _context.ExamQuestions.AnyAsync(eq => eq.QuestionId == questionId);
+    public async Task<bool> IsQuestionAssignedToAnyExamAsync(int questionId) => await _context.ExamQuestions.CountAsync(eq => eq.QuestionId == questionId) > 0;
     public async Task AddQuestionAsync(Question question) => await _context.Questions.AddAsync(question);
     public void RemoveQuestion(Question question) => _context.Questions.Remove(question);
 
@@ -134,6 +134,7 @@ public class ExamRepository : IExamRepository, IUserRepository, ICourseRepositor
 
     public Task SaveChangesAsync() => _context.SaveChangesAsync();
 }
+
 
 
 

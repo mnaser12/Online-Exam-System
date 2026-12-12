@@ -104,7 +104,7 @@ public class QuestionBankService : IQuestionBankService
         var course = await _repo.GetCourseByIdAsync(dto.CourseId) ?? throw new NotFoundException("Course not found.");
         if (role == "INSTRUCTOR" && course.InstructorId != userId) throw new ForbiddenAccessException("Instructors can only add questions to their own courses.");
         var (qType, optA, optB, optC, optD, correctOpt, diff) = Validate(dto);
-        var q = new Question { CourseId = dto.CourseId, CreatedBy = userId, QuestionText = dto.QuestionText.Trim(), QuestionType = qType, OptionA = optA, OptionB = optB, OptionC = optC, OptionD = optD, CorrectOption = correctOpt, DefaultMarks = dto.DefaultMarks > 0 ? dto.DefaultMarks : 1m, Difficulty = diff, CreatedAt = DateTime.UtcNow };
+        var q = new Question { CourseId = dto.CourseId, CreatedBy = userId, CreatorRole = role.Trim().ToUpperInvariant(), QuestionText = dto.QuestionText.Trim(), QuestionType = qType, OptionA = optA, OptionB = optB, OptionC = optC, OptionD = optD, CorrectOption = correctOpt, DefaultMarks = dto.DefaultMarks > 0 ? dto.DefaultMarks : 1m, Difficulty = diff, CreatedAt = DateTime.UtcNow };
         await _repo.AddQuestionAsync(q);
         await _repo.SaveChangesAsync();
         return new { message = "Question added to bank.", questionId = q.QuestionId };
@@ -152,5 +152,6 @@ public class QuestionBankService : IQuestionBankService
         return (qType, dto.OptionA.Trim(), dto.OptionB.Trim(), dto.OptionC.Trim(), dto.OptionD.Trim(), correct, diff);
     }
 }
+
 
 
