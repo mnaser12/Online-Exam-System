@@ -1,4 +1,4 @@
-﻿using ExamSystem.Application.DTOs;
+using ExamSystem.Application.DTOs;
 using ExamSystem.Application.Interfaces;
 using ExamSystem.Domain.Entities;
 using ExamSystem.Domain.Exceptions;
@@ -16,11 +16,13 @@ public class ExamService : IExamService
         var now = DateTime.UtcNow;
         var courseIds = await _repo.GetEnrolledCourseIdsAsync(studentId);
         var exams = await _repo.GetExamsByCourseIdsAsync(courseIds, excludeDrafts: true);
+        var allAttempts = await _repo.GetStudentAttemptsByExamIdsAsync(exams.Select(e => e.ExamId), studentId);
+        var attemptsByExam = allAttempts.GroupBy(a => a.ExamId).ToDictionary(g => g.Key, g => g.ToList());
         var result = new List<object>();
 
         foreach (var e in exams.OrderBy(x => x.StartTime))
         {
-            var attempts = await _repo.GetStudentAttemptsForExamAsync(e.ExamId, studentId);
+            var attempts = attemptsByExam.TryGetValue(e.ExamId, out var list) ? list : new List<ExamAttempt>();
             var inProgress = attempts.FirstOrDefault(a => a.Status == "IN_PROGRESS");
             var completedCount = attempts.Count(a => a.Status != "IN_PROGRESS");
 
@@ -63,8 +65,6 @@ public class ExamService : IExamService
     {
         var exam = await _repo.GetExamWithQuestionsAsync(id) ?? throw new NotFoundException("Examination not found.");
         EnsureOwnership(exam, userId, role);
-        if (exam.Status != "DRAFT")
-            throw new ConflictException("Only examinations in DRAFT status can have their questions modified.");
         return new
         {
             exam.ExamId, exam.CourseId, CourseName = exam.Course?.CourseName,
@@ -138,8 +138,6 @@ public class ExamService : IExamService
     {
         var exam = await _repo.GetExamWithQuestionsAsync(id) ?? throw new NotFoundException("Examination not found.");
         EnsureOwnership(exam, userId, role);
-        if (exam.Status != "DRAFT")
-            throw new ConflictException("Only examinations in DRAFT status can have their questions modified.");
         var norm = status.Trim().ToUpperInvariant();
         if (norm != "DRAFT" && norm != "PUBLISHED" && norm != "CLOSED") throw new DomainValidationException("Status must be DRAFT, PUBLISHED, or CLOSED.");
         if (norm == "PUBLISHED" && exam.ExamQuestions.Count == 0) throw new DomainValidationException("Assign at least one question before publishing this examination.");

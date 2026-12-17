@@ -75,8 +75,7 @@ public class ExamBusinessRulesTests
         _repoMock.Setup(r => r.GetEnrolledCourseIdsAsync(studentId)).ReturnsAsync(new List<int> { 1 });
         _repoMock.Setup(r => r.GetExamsByCourseIdsAsync(It.IsAny<IEnumerable<int>>(), true))
             .ReturnsAsync(new List<Exam> { upcomingExam, activeExam, expiredExam });
-        _repoMock.Setup(r => r.GetStudentAttemptsForExamAsync(It.IsAny<int>(), studentId))
-            .ReturnsAsync(new List<ExamAttempt>());
+        _repoMock.Setup(r => r.GetStudentAttemptsByExamIdsAsync(It.IsAny<IEnumerable<int>>(), studentId)).ReturnsAsync(new List<ExamAttempt>());
 
         var service = new ExamService(_repoMock.Object);
         var items = ((IEnumerable<object>)await service.GetStudentExamsAsync(studentId)).ToList();
@@ -115,7 +114,7 @@ public class ExamBusinessRulesTests
         _repoMock.Setup(r => r.GetEnrolledCourseIdsAsync(studentId)).ReturnsAsync(new List<int> { 1 });
         _repoMock.Setup(r => r.GetExamsByCourseIdsAsync(It.IsAny<IEnumerable<int>>(), true))
             .ReturnsAsync(new List<Exam> { exam });
-        _repoMock.Setup(r => r.GetStudentAttemptsForExamAsync(10, studentId))
+        _repoMock.Setup(r => r.GetStudentAttemptsByExamIdsAsync(It.IsAny<IEnumerable<int>>(), studentId))
             .ReturnsAsync(new List<ExamAttempt>
             {
                 new() { AttemptId = 1, ExamId = 10, StudentId = studentId, Status = "GRADED" },
@@ -243,5 +242,38 @@ public class ExamBusinessRulesTests
         Assert.Equal(75m, GetProp<decimal>(summary, "AverageMarks"));
         Assert.Equal(3, GetProp<int>(summary, "PassedCount"));
         Assert.Equal(75m, GetProp<decimal>(summary, "PassRate"));
+    }
+
+    [Fact]
+    public async Task UpdateStatusAsync_ClosePublishedExam_Succeeds()
+    {
+        var exam = new Exam
+        {
+            ExamId = 40, CreatedBy = 5, Status = "PUBLISHED",
+            ExamQuestions = new List<ExamQuestion> { new() { QuestionId = 1, Marks = 10m } }
+        };
+        _repoMock.Setup(r => r.GetExamWithQuestionsAsync(40)).ReturnsAsync(exam);
+        _repoMock.Setup(r => r.SaveChangesAsync()).ReturnsAsync(1);
+
+        var service = new ExamService(_repoMock.Object);
+        await service.UpdateStatusAsync(40, userId: 5, role: "INSTRUCTOR", status: "CLOSED");
+
+        Assert.Equal("CLOSED", exam.Status);
+        _repoMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateStatusAsync_OtherInstructor_ThrowsForbiddenAccessException()
+    {
+        var exam = new Exam
+        {
+            ExamId = 41, CreatedBy = 5, Status = "DRAFT",
+            Course = new Course { InstructorId = 5 }
+        };
+        _repoMock.Setup(r => r.GetExamWithQuestionsAsync(41)).ReturnsAsync(exam);
+
+        var service = new ExamService(_repoMock.Object);
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
+            service.UpdateStatusAsync(41, userId: 99, role: "INSTRUCTOR", status: "PUBLISHED"));
     }
 }

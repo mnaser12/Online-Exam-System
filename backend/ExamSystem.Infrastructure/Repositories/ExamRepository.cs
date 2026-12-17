@@ -1,4 +1,4 @@
-﻿using ExamSystem.Domain.Entities;
+using ExamSystem.Domain.Entities;
 using ExamSystem.Application.Interfaces;
 using ExamSystem.Domain.Interfaces;
 using ExamSystem.Infrastructure.Persistence;
@@ -87,6 +87,16 @@ public class ExamRepository : IExamRepository, IUserRepository, ICourseRepositor
 
     public Task<List<ExamAttempt>> GetStudentAttemptsForExamAsync(int examId, int studentId) =>
         _context.ExamAttempts.Include(a => a.StudentAnswers).Where(a => a.ExamId == examId && a.StudentId == studentId).OrderByDescending(a => a.AttemptNumber).ToListAsync();
+    public async Task<List<ExamAttempt>> GetStudentAttemptsByExamIdsAsync(IEnumerable<int> examIds, int studentId)
+    {
+        var ids = examIds.Distinct().ToList();
+        if (ids.Count == 0) return new List<ExamAttempt>();
+        return await _context.ExamAttempts
+            .AsNoTracking()
+            .Where(a => ids.Contains(a.ExamId) && a.StudentId == studentId)
+            .OrderByDescending(a => a.AttemptNumber)
+            .ToListAsync();
+    }
     public Task<List<ExamAttempt>> GetCompletedAttemptsByStudentAsync(int studentId) =>
         _context.ExamAttempts.AsNoTracking().Include(a => a.Exam!).ThenInclude(e => e.Course).Where(a => a.StudentId == studentId && a.Status != "IN_PROGRESS").OrderByDescending(a => a.SubmittedAt).ToListAsync();
     public Task<List<ExamAttempt>> GetCompletedAttemptsByExamAsync(int examId) =>

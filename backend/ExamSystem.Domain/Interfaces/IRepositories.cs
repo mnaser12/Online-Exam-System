@@ -1,4 +1,4 @@
-﻿using ExamSystem.Domain.Entities;
+using ExamSystem.Domain.Entities;
 
 namespace ExamSystem.Domain.Interfaces;
 
@@ -46,6 +46,7 @@ public interface IExamRepository
     void ReplaceExamQuestions(Exam exam, IEnumerable<ExamQuestion> newQuestions);
 
     Task<List<ExamAttempt>> GetStudentAttemptsForExamAsync(int examId, int studentId);
+    Task<List<ExamAttempt>> GetStudentAttemptsByExamIdsAsync(IEnumerable<int> examIds, int studentId);
     Task<List<ExamAttempt>> GetCompletedAttemptsByStudentAsync(int studentId);
     Task<List<ExamAttempt>> GetCompletedAttemptsByExamAsync(int examId);
     Task<ExamAttempt?> GetAttemptFullDetailsAsync(int attemptId);
