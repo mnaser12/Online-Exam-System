@@ -253,7 +253,7 @@ public class ExamBusinessRulesTests
             ExamQuestions = new List<ExamQuestion> { new() { QuestionId = 1, Marks = 10m } }
         };
         _repoMock.Setup(r => r.GetExamWithQuestionsAsync(40)).ReturnsAsync(exam);
-        _repoMock.Setup(r => r.SaveChangesAsync()).ReturnsAsync(1);
+        _repoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
 
         var service = new ExamService(_repoMock.Object);
         await service.UpdateStatusAsync(40, userId: 5, role: "INSTRUCTOR", status: "CLOSED");
